@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Azure spend</title>
+<meta name="apple-mobile-web-app-title" content="Azure spend">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f6f7f9">
+<script>try{if(localStorage.getItem("azspend-theme")==="dark"){document.documentElement.dataset.theme="dark";document.querySelector('meta[name=theme-color]').content="#1f1f1f"}}catch(e){}</script>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root{--bg:#f6f7f9;--card:#ffffff;--ink:#1f2328;--ink2:#424a53;--muted:#6e7781;--line:#d0d7de;--ok:#1a7f37;--warn:#9a6700;--bad:#cf222e;--accent:#0969da;--link:#0550ae;--field:#ffffff;--border:#c9d1d9;--track:#e6e9ee;--row:#eaeef2;--tip:#ffffff;--shadow:#0002;--errc:#cf222e;--cap:#57606a;--pillbg:#eaeef2;--pillon-bg:#dafbe1;--pillon:#116329;--pilloff-bg:#eaeef2;--pilloff:#57606a;--sugg-bg:#dafbe1;--sugg:#0a3d1f;--sugg-warn-bg:#fff8c5;--sugg-warn:#5c4300;--sugg-bad-bg:#ffebe9;--sugg-bad:#82071e;--empty:#8250df;--past:#3b82f6;color-scheme:light}
+  :root[data-theme="dark"]{--bg:#1f1f1f;--card:#262626;--ink:#eee;--ink2:#aaa;--muted:#8b949e;--line:#333;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--accent:#2f81f7;--link:#79c0ff;--field:#1a1a1a;--border:#444;--track:#333;--row:#2f2f2f;--tip:#111;--shadow:#0008;--errc:#ff7b72;--cap:#ddd;--pillbg:#333;--pillon-bg:#1f3a26;--pillon:#7ee2a8;--pilloff-bg:#2b2b2b;--pilloff:#999;--sugg-bg:#1d2a1f;--sugg:#b7e4c7;--sugg-warn-bg:#2f2614;--sugg-warn:#f2cc8f;--sugg-bad-bg:#3a1d1d;--sugg-bad:#ffb3ad;--empty:#a371f7;--past:#58a6ff;color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;padding-top:max(24px,env(safe-area-inset-top));background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,sans-serif;padding:24px 16px}
+  .c{max-width:1280px;margin:0 auto}
+  .login-wrap .c, .c:has(> .login:not([hidden])){max-width:720px}
+  /* cards flow in two columns on wide screens, one on phones */
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+  .grid > .sub-card, .grid > .vm{margin-bottom:0}
+  @media (max-width:860px){.grid{grid-template-columns:1fr}}
+  .totals{max-width:none}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+  header svg{width:44px;height:44px;flex:none}
+  h1{font-size:24px;margin:0}
+  header .sub{color:var(--muted);font-size:13px}
+  header .right{margin-left:auto;text-align:right}
+  .link{background:none;border:0;color:var(--muted);font:13px system-ui,-apple-system,sans-serif;text-decoration:underline;cursor:pointer;padding:4px}
+  [hidden]{display:none!important}
+
+  /* login */
+  .login{max-width:340px;margin:12vh auto 0;background:var(--card);border-radius:14px;padding:20px}
+  .login label{display:block;font-size:14px;color:var(--ink2);margin-bottom:8px}
+  .login input[type=password]{width:100%;background:var(--field);border:1px solid var(--border);border-radius:8px;color:var(--ink);font-size:16px;padding:11px}
+  .login .rem{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);margin:12px 0 0}
+  .btn{display:block;width:100%;margin-top:14px;background:var(--accent);color:#fff;border:0;font:600 16px system-ui,-apple-system,sans-serif;padding:12px;border-radius:999px;cursor:pointer}
+  .btn[disabled]{opacity:.5;cursor:default}
+  .err{color:var(--errc);font-size:13px;margin-top:10px;min-height:1.2em}
+
+  /* totals */
+  .totals{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+  .tile{background:var(--card);border-radius:12px;padding:12px 14px}
+  .tile .k{font-size:12px;color:var(--ink2)}
+  .tile .v{font-size:24px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+  .tile .n{font-size:12px;color:var(--muted);margin-top:2px}
+  @media (max-width:520px){.totals{grid-template-columns:1fr 1fr}.totals .tile:last-child{grid-column:1/-1}}
+
+  /* subscription cards */
+  .sub-card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:10px}
+  .row1{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .name{font-weight:600;font-size:15px}
+  .cyc{font-size:12px;color:var(--muted)}
+  .nums{display:flex;gap:18px;margin-top:8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+  .nums div{font-size:12px;color:var(--ink2)}
+  .nums b{display:block;font-size:18px;color:var(--ink);font-weight:600}
+  .nums .proj b.ok{color:var(--ok)} .nums .proj b.warn{color:var(--warn)} .nums .proj b.bad{color:var(--bad)}
+  .bar{position:relative;height:10px;background:var(--track);border-radius:6px;margin-top:10px;overflow:hidden}
+  .bar .spent{position:absolute;left:0;top:0;bottom:0;background:var(--accent);border-radius:6px 0 0 6px}
+  .bar .proj{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,#2f81f766 0 4px,#2f81f733 4px 8px)}
+  .bar .cap{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--cap)}
+  .bar.bad .spent{background:var(--bad)} .bar.bad .proj{background:repeating-linear-gradient(45deg,#f8514966 0 4px,#f8514933 4px 8px)}
+  .bar.warn .spent{background:var(--warn)} .bar.warn .proj{background:repeating-linear-gradient(45deg,#d2992266 0 4px,#d2992233 4px 8px)}
+  .legend{font-size:12px;color:var(--muted);margin-top:6px}
+  details{margin-top:8px;font-size:13px;color:var(--ink2)}
+  details summary{cursor:pointer;color:var(--muted);font-size:12px}
+  table{border-collapse:collapse;width:100%;margin-top:6px}
+  td{padding:3px 4px;border-bottom:1px solid var(--row)}
+  td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+  .note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:14px}
+  .loading{color:var(--ink2);text-align:center;margin-top:20vh}
+  .e{color:var(--errc);font-size:13px;margin-top:6px}
+  h2{font-size:16px;margin:22px 0 10px;color:var(--ink)}
+  .vm{background:var(--card);border-radius:12px;padding:14px;margin-bottom:10px}
+  .vm .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .vm .nm{font-weight:600;font-size:15px}
+  .vm .meta{font-size:12px;color:var(--muted)}
+  .vm .meta a{color:var(--link);text-decoration:none}
+  .vm .meta a:hover{text-decoration:underline}
+  .sub-card{scroll-margin-top:16px;transition:box-shadow .3s}
+  .sub-card.flash{box-shadow:0 0 0 2px var(--accent)}
+  /* an empty subscription (no resources, forecast under 10% of its credit): coloured bar on the left */
+  .sub-card.empty{box-shadow:inset 4px 0 0 var(--empty),0 0 0 1px var(--row);padding-left:18px}
+  .sub-card.empty.flash{box-shadow:inset 4px 0 0 var(--empty),0 0 0 2px var(--accent)}
+  .tag-empty{font-size:11px;font-weight:600;color:var(--empty);border:1px solid var(--empty);border-radius:999px;padding:0 7px;margin-left:6px;vertical-align:1px}
+  .pill{font-size:12px;border-radius:999px;padding:2px 9px;background:var(--pillbg);color:var(--ink2)}
+  .pill.on{background:var(--pillon-bg);color:var(--pillon)}.pill.off{background:var(--pilloff-bg);color:var(--pilloff)}
+  .kv{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;font-size:13px;margin-top:10px;color:var(--ink2)}
+  .kv b{color:var(--ink);font-weight:500}
+  .kv .k{color:var(--muted)}
+  @media (max-width:520px){.kv{grid-template-columns:1fr}.kv .k{margin-top:4px}}
+  .drv{display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:center;max-width:420px;margin:2px 0}
+  .drv .b{height:6px;background:var(--track);border-radius:3px;overflow:hidden}.drv .b i{display:block;height:100%;background:var(--ok)}
+  .drv .b i.warn{background:var(--warn)}.drv .b i.bad{background:var(--bad)}.drv .t{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .hours{display:flex;align-items:flex-end;gap:2px;height:34px;margin-top:4px;max-width:320px}
+  .hours i{flex:1;background:var(--accent);border-radius:2px 2px 0 0;min-height:1px;opacity:.85}
+  .hours i.z{background:var(--track)}
+  .sugg{margin-top:10px;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5;background:var(--sugg-bg);color:var(--sugg)}
+  .sugg b{color:inherit;font-weight:700}
+  .sugg.warn{background:var(--sugg-warn-bg);color:var(--sugg-warn)}.sugg.bad{background:var(--sugg-bad-bg);color:var(--sugg-bad)}
+  .sugg ul{margin:0;padding-left:18px}
+.vmn{color:var(--muted,#888)}
+.spin{display:inline-block;width:9px;height:9px;margin-right:6px;border:2px solid var(--muted);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-1px}@keyframes sp{to{transform:rotate(360deg)}}
+#asof .sx{color:var(--muted)}
+.sid{font:11px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);margin:2px 0 6px;user-select:all;word-break:break-all}
+.sid .cp{margin-left:8px;background:none;border:1px solid var(--border);border-radius:6px;color:var(--ink2);font:11px system-ui,sans-serif;padding:1px 6px;cursor:pointer;user-select:none}
+.spend{display:flex;align-items:flex-end;gap:2px;height:46px;margin-top:6px;max-width:520px}
+.spend i{flex:1;display:flex;flex-direction:column-reverse;min-height:3px;background:var(--track);border-radius:2px 2px 0 0;overflow:hidden;cursor:pointer}
+.spend i b{display:block;width:100%}.spend i:hover{outline:1px solid var(--ink2)}
+.slegend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:11px;color:var(--muted)}
+.slegend em,#tip em{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:0}
+#tip{position:absolute;display:none;z-index:50;max-width:320px;background:var(--tip);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--ink2);box-shadow:0 6px 20px var(--shadow);pointer-events:none}
+#tip .th{color:var(--ink);margin-bottom:4px}#tip .tc{display:flex;gap:6px;margin-top:6px;color:var(--ink)}#tip .tr{display:flex;gap:6px;padding-left:13px;color:var(--muted)}
+#tip span{margin-left:auto;font-variant-numeric:tabular-nums;padding-left:10px}
+
+.apps summary{cursor:pointer}.apps ul{margin:6px 0 0;padding-left:18px;line-height:1.5}.apps li.off{color:var(--muted,#888)}
+  /* links on the VM cards (Websites) and anywhere else: readable in both themes */
+  .tile,.sub-card,.vm,.login{box-shadow:0 0 0 1px var(--row)}
+  .kv a{color:var(--link);text-decoration:none}.kv a:hover{text-decoration:underline}
+  .bar .proj{opacity:.9}
+  /* 24-hour on/off clock on the VM cards */
+  .sched{display:flex;gap:14px;align-items:center;margin-top:10px;flex-wrap:wrap}
+  .sched svg{width:184px;height:184px;flex:none}
+  .sched .arc-on{stroke:var(--ok)}.sched .arc-past{stroke:var(--past)}.sched .arc-fut{stroke:var(--track);opacity:.45;stroke-dasharray:2 4}.sched .arc-off{stroke:var(--track)}.sched .arc-dem{stroke:var(--track);stroke-dasharray:3 5}
+  .sched .tick{stroke:var(--muted);stroke-width:1}.sched .hl{font:10px system-ui,sans-serif;fill:var(--muted)}
+  .sched .hand{stroke:var(--ink);stroke-width:2;stroke-linecap:round}.sched .dot{fill:var(--ink)}
+  .sched .c1{font:600 14px system-ui,sans-serif;fill:var(--ink)}.sched .c2{font:11px system-ui,sans-serif;fill:var(--muted)}
+  .sched .side{flex:1;min-width:200px;font-size:13px;color:var(--ink2)}
+  .sched .days{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+  .sched .days button{font:12px system-ui,sans-serif;border:1px solid var(--border);background:var(--card);color:var(--ink2);border-radius:8px;padding:3px 7px;cursor:pointer;line-height:1.25;text-align:center}
+  .sched .days button small{display:block;font-size:10px;color:var(--muted)}
+  .sched .days button.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);color:var(--ink)}
+  .sched .lg{display:flex;gap:12px;font-size:11px;color:var(--muted);margin-top:6px}
+  .sched .lg em{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+  .sched ul{margin:4px 0 0;padding-left:18px;line-height:1.5}
+  .sched .tabs{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:8px}
+  .sched .tabs button{font:12px system-ui,sans-serif;border:0;background:var(--card);color:var(--ink2);padding:4px 10px;cursor:pointer}
+  .sched .tabs button.sel{background:var(--accent);color:#fff}
+  .sched .days button.sel.past{border-color:var(--past);box-shadow:0 0 0 1px var(--past)}
+  .sched .lg em.fut{background:var(--track);opacity:.45}
+</style>
+</head>
+<body>
+<div class="c">
+  <form id="login" class="login" autocomplete="on">
+    <label for="pw">Password</label>
+    <input id="pw" type="password" autocomplete="current-password" required autofocus>
+    <label class="rem"><input type="checkbox" id="remember" checked> Remember on this device</label>
+    <button class="btn" id="go" type="submit">Show spend</button>
+    <div class="err" id="loginErr" role="alert"></div>
+  </form>
+
+  <main id="main" hidden>
+    <header>
+      <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#3fb950"/><path d="M28 70V52M44 70V38M60 70V46M76 70V28" stroke="#fff" stroke-width="9" stroke-linecap="round"/></svg>
+      <div><h1>Azure spend</h1><div class="sub" id="asof"></div></div>
+      <div class="right"><button class="link" id="refresh">Refresh</button><br><button class="link" id="theme"></button><br><button class="link" id="logout">Sign out</button></div>
+    </header>
+    <div id="content"><div class="loading">Loading billing data…</div></div>
+  </main>
+</div>
+<script>
+// Two copies of the backend, each in its own subscription, so the page keeps working when one subscription runs out
+// of credit and Azure disables it (jigardev, 2026-12-07). The page tries the last one that answered first, then the other.
+const APIS = [
+  { name: "primary (26-rdltools-series)", url: "https://prod-26.centralindia.logic.azure.com:443/workflows/d9bf1627796148fca0e7786c5a97e43c/triggers/manual/paths/invoke?api-version=2019-05-01&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=9s-gABFpJipsR4O8M7HhsHmTZ-XOTAzeX6OeeCD84Zc" },
+  { name: "backup (25-hhsauto-jeeper)", url: "https://prod-13.centralindia.logic.azure.com:443/workflows/f998360dfd494e3fa8c19db55a500080/triggers/manual/paths/invoke?api-version=2019-05-01&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=8C39mmiMZ6K_wbjcDSfMXrMw_EcfToGmxUnqHRKNTvY" },
+];
+const $ = id => document.getElementById(id);
+// The last good data is kept on this device (localStorage), so the page shows it at once and survives Azure's cost
+// API being throttled; a subscription that fails on a refresh keeps its last good figures, marked with their time.
+const KEY = "azspend-pw", CACHE = "azspend-cache3", CACHE_MIN = 15;
+const cacheGet = () => { try { return JSON.parse(localStorage.getItem(CACHE) || "null"); } catch { return null; } };
+const cachePut = data => { try { localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), data })); } catch {} };
+const when = t => new Date(t).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+function mergeStale(data, old) {
+  if (!old) return data;
+  const prev = new Map(old.subs.map(s => [s.id, s]));
+  data.subs = data.subs.map(s => {
+    const p = prev.get(s.id);
+    if (!s.error || !p || p.error) return s;
+    return { ...s, rows: p.rows, columns: p.columns, vmHours: p.vmHours, start: p.start, end: p.end, error: null, staleFrom: p.staleFrom || old.now };
+  });
+  return data;
+}
+const money = v => "$" + (Math.round(v * 100) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money0 = v => "$" + Math.round(v).toLocaleString();
+const ymd = n => { const s = String(n); return new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8))); };
+const fmt = d => d.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+const store = { get(k) { try { return localStorage.getItem(k) || sessionStorage.getItem(k); } catch { return null; } },
+  set(k, v, keep) { try { (keep ? localStorage : sessionStorage).setItem(k, v); } catch {} },
+  del(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch {} } };
+
+// Billing figures are refreshed every 4 hours by a schedule (Logic App azspend-refresh, owner 2026-11-10), so a plain
+// visit never starts a refresh unless they are older than STALE_MS (the schedule missed one). The Refresh button
+// sends force=1: the server then refreshes any subscription whose figures are over an hour old, and the page waits.
+const STALE_MS = 270 * 60e3, FORCE_MS = 60 * 60e3;
+const API_KEY = "azspend-api", API_TIMEOUT_MS = 15000;
+let apiUsed = null;
+async function fetchFrom(api, pw, force) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), API_TIMEOUT_MS);
+  try { return await fetch(api.url + "&pw=" + encodeURIComponent(pw) + (force ? "&force=1" : ""), { cache: "no-store", signal: ctl.signal }); }
+  finally { clearTimeout(t); }
+}
+// Tries every backend, starting with the one that last answered; the first good answer wins and is remembered.
+// "Wrong password" only when a backend that answered said so and none accepted it.
+async function fetchData(pw, force) {
+  let first = 0; try { first = Math.max(0, APIS.findIndex(a => a.name === localStorage.getItem(API_KEY))); } catch {}
+  let denied = false, lastErr = null;
+  for (let k = 0; k < APIS.length; k++) {
+    const api = APIS[(first + k) % APIS.length];
+    try {
+      const r = await fetchFrom(api, pw, force);
+      if (r.status === 403) { denied = true; continue; }
+      if (!r.ok) { lastErr = "Azure returned an error (" + r.status + ")"; continue; }
+      const data = await r.json();
+      apiUsed = api; try { localStorage.setItem(API_KEY, api.name); } catch {}
+      return data;
+    } catch (e) { lastErr = e.name === "AbortError" ? "Azure did not answer in time" : "Azure could not be reached"; }
+  }
+  if (denied) { const e = new Error("Wrong password."); e.auth = true; throw e; }
+  throw new Error((lastErr || "Azure did not answer") + ". Try again in a minute.");
+}
+// One automatic retry after 20 s: Azure's cost API rate limit usually clears that quickly.
+async function fetchRetry(pw) {
+  try { return await fetchData(pw); }
+  catch (e) { if (e.auth) throw e; await new Promise(r => setTimeout(r, 20000)); return fetchData(pw); }
+}
+
+/* Billing runs up to a day behind, and the last day is often incomplete. Projection =
+   billed so far, with today's and yesterday's partial figures replaced by the recent daily rate
+   (average of up to 3 complete days before yesterday) × the days left in the cycle. */
+/* Daily spend for the cycle so far: day -> service (meter category) -> {cost, resources}. Columns are looked up by
+   name because the API added ResourceId later; older cached rows simply have no resource detail. */
+const CAT_COLORS = ["#2f81f7", "#d29922", "#a371f7", "#3fb950", "#db61a2"], OTHER_COLOR = "#6e7681";
+function dailyBreakdown(s, start, now) {
+  const cols = (s.columns || []).map(c => c.name), ci = n => cols.indexOf(n);
+  const iC = ci("Cost") >= 0 ? ci("Cost") : 0, iD = ci("UsageDate") >= 0 ? ci("UsageDate") : 1, iS = ci("ServiceName") >= 0 ? ci("ServiceName") : 2, iR = ci("ResourceId");
+  const days = {}, catTot = {}, startN = +start.toISOString().slice(0, 10).replace(/-/g, "");
+  for (const r of (s.rows || [])) {
+    const c = r[iC], d = r[iD], svc = r[iS] || "Other", rid = iR >= 0 ? r[iR] || "" : null;
+    if (!c || d < startN) continue;
+    const day = days[d] || (days[d] = {}), e = day[svc] || (day[svc] = { cost: 0, res: {} });
+    e.cost += c; catTot[svc] = (catTot[svc] || 0) + c;
+    if (rid !== null) { const k = resName(rid); e.res[k] = (e.res[k] || 0) + c; }
+  }
+  const ranked = Object.entries(catTot).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  const color = {}; ranked.forEach((n, i) => color[n] = i < CAT_COLORS.length ? CAT_COLORS[i] : OTHER_COLOR);
+  const list = [];
+  for (let t = start.getTime(); t <= now.getTime(); t += 864e5) {
+    const d = +new Date(t).toISOString().slice(0, 10).replace(/-/g, ""), day = days[d] || {};
+    list.push({ d, total: Object.values(day).reduce((a, e) => a + e.cost, 0), cats: Object.entries(day).sort((a, b) => b[1].cost - a[1].cost) });
+  }
+  return { list, color, ranked, hasRes: iR >= 0 };
+}
+function resName(id) {
+  if (!id) return "(not tied to a resource)";
+  const p = id.split("/"), name = p[p.length - 1], type = (p[p.length - 2] || "").toLowerCase();   // cost rows are lowercase, ARM ids are not
+  const T = { virtualmachines: "VM", disks: "disk", snapshots: "snapshot", storageaccounts: "storage account", publicipaddresses: "public IP",
+    networkinterfaces: "network card", networksecuritygroups: "firewall rules", virtualnetworks: "network", workflows: "Logic App",
+    staticsites: "static website", vaults: "Key Vault", containergroups: "container", accounts: "account", schedules: "schedule" };
+  return name + (type && type !== "resourcegroups" ? " (" + (T[type] || type) + ")" : "");
+}
+function dailyRow(x) {
+  const dl = x.daily; if (!dl || !dl.list.length) return "";
+  const max = Math.max(...dl.list.map(d => d.total), 0.01), last7 = dl.list.slice(-8, -1), avg = last7.length ? last7.reduce((a, d) => a + d.total, 0) / last7.length : 0;
+  const bars = dl.list.map((d, i) => '<i data-i="' + i + '" style="height:' + Math.max(3, d.total / max * 100) + '%">' +
+    (d.total ? d.cats.map(([n, e]) => '<b style="height:' + (e.cost / d.total * 100) + "%;background:" + (dl.color[n] || OTHER_COLOR) + '"></b>').join("") : "") + "</i>").join("");
+  const legend = dl.ranked.slice(0, CAT_COLORS.length).map(n => '<span><em style="background:' + dl.color[n] + '"></em>' + esc(n) + "</span>").join("") +
+    (dl.ranked.length > CAT_COLORS.length ? '<span><em style="background:' + OTHER_COLOR + '"></em>Other</span>' : "");
+  return '<div class="kv"><span class="k">Daily spend</span><span><b>' + money(avg) + "/day</b> average of the last 7 days · peak " + money(max) +
+    '<div class="spend" aria-label="Daily spend this cycle">' + bars + '</div><div class="slegend">' + legend + "</div></span></div>";
+}
+function showSpendTip(el, ev) {
+  const card = el.closest(".sub-card"), x = card && card._x, d = x && x.daily.list[+el.dataset.i]; if (!d) return;
+  const tip = document.getElementById("tip") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "tip" }));
+  tip.innerHTML = "<div class='th'>" + fmt(ymd(d.d)) + " · <b>" + money(d.total) + "</b></div>" + (d.cats.length ? d.cats.map(([n, e]) =>
+      "<div class='tc'><em style='background:" + (x.daily.color[n] || OTHER_COLOR) + "'></em>" + esc(n) + "<span>" + money(e.cost) + "</span></div>" +
+      Object.entries(e.res).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([r, c]) => "<div class='tr'>" + esc(r) + "<span>" + money(c) + "</span></div>").join("") +
+      (Object.keys(e.res).length > 6 ? "<div class='tr'>+ " + (Object.keys(e.res).length - 6) + " more</div>" : "")).join("") +
+      (x.daily.hasRes ? "" : "<div class='tr'>Resource detail appears after the next hourly refresh.</div>")
+    : "<div class='tr'>No charges recorded (billing data runs up to a day behind).</div>");
+  tip.style.display = "block";
+  const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
+  tip.style.top = (r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8) + window.scrollY + "px";
+}
+document.addEventListener("click", e => { const b = e.target.closest(".sid .cp"); if (!b) return;
+  (navigator.clipboard ? navigator.clipboard.writeText(b.dataset.id) : Promise.reject()).then(() => { b.textContent = "copied"; setTimeout(() => b.textContent = "copy", 1500); }).catch(() => {}); });
+document.addEventListener("mouseover", e => { const b = e.target.closest(".spend i"); if (b) showSpendTip(b, e); });
+document.addEventListener("click", e => { const b = e.target.closest(".spend i"); if (b) showSpendTip(b, e); else { const t = document.getElementById("tip"); if (t && !e.target.closest("#tip")) t.style.display = "none"; } });
+document.addEventListener("mouseout", e => { if (e.target.closest(".spend") && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest(".spend"))) { const t = document.getElementById("tip"); if (t) t.style.display = "none"; } });
+function analyse(s) {
+  const now = new Date(), todayN = +now.toISOString().slice(0, 10).replace(/-/g, "");
+  // "Complete" days are judged from when the billing figures were fetched (costAt), not from today: an old cost
+  // snapshot still holds a half-billed day, and counting it as complete pulled the forecast ~$26 low (2026-10-31).
+  const ref = s.costAt && !isNaN(Date.parse(s.costAt)) && Date.parse(s.costAt) < now.getTime() ? new Date(s.costAt) : now;
+  const yest = new Date(Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate() - 1));
+  const yestN = +yest.toISOString().slice(0, 10).replace(/-/g, "");
+  const start = new Date(s.start + "T00:00:00Z"), endIncl = new Date(s.end + "T00:00:00Z");
+  const end = new Date(endIncl.getTime() + 864e5);             // cycle ends at midnight UTC after the last day
+  const byDay = {}, bySvc = {};
+  let billed = 0;
+  const startN = +String(s.start).replace(/-/g, "");   // ignore rows from before the cycle (cached data may still span the previous one)
+  for (const [c, d, svc] of (s.rows || [])) { if (d < startN) continue; billed += c; byDay[d] = (byDay[d] || 0) + c; bySvc[svc || "Other"] = (bySvc[svc || "Other"] || 0) + c; }
+  const complete = Object.keys(byDay).map(Number).filter(d => d < yestN).sort((a, b) => a - b);
+  // days with no rows at all count as $0 days, so compute from the calendar, not just the rows present
+  const lastDays = [];
+  for (let i = 2; i <= 4; i++) { const d = new Date(Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate() - i)); if (d >= start) lastDays.push(+d.toISOString().slice(0, 10).replace(/-/g, "")); }
+  const rate = lastDays.length ? lastDays.reduce((a, d) => a + (byDay[d] || 0), 0) / lastDays.length : 0;
+  const solid = complete.reduce((a, d) => a + byDay[d], 0);
+  const fromYest = Math.max(yest.getTime(), start.getTime());
+  const daysLeftForProj = Math.max(0, (end.getTime() - fromYest) / 864e5);
+  const projected = Math.max(billed, solid + rate * daysLeftForProj);
+  const daysLeft = Math.max(0, (end - now) / 864e5);
+  const svcs = Object.entries(bySvc).sort((a, b) => b[1] - a[1]);
+  return { ...s, billed, rate, projected, daysLeft, start, endIncl, end, svcs, daily: dailyBreakdown(s, start, now) };
+}
+
+function level(a) {
+  if (!a.credit) return "";
+  const p = a.projected / a.credit;
+  return p > 1 ? "bad" : p > 0.85 ? "warn" : "ok";
+}
+
+
+/* ---------------- virtual machines ---------------- */
+// Sizes the page knows: [vCPUs, GB RAM, smaller size to suggest, its vCPUs, its GB, its price vs the current size]
+const SIZES = { "standard_f4s_v2": [4, 8, "Standard_D2ads_v5", 2, 8, 0.61], "standard_e2ads_v5": [2, 16, "Standard_E2as_v5", 2, 16, 0.9],
+  "standard_f16als_v6": [16, 32], "standard_d4as_v5": [4, 16, "Standard_D2ads_v5", 2, 8, 0.6], "standard_d2as_v5": [2, 8] };
+const IST = d => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" });
+const dayN = d => +d.toISOString().slice(0, 10).replace(/-/g, "");
+function utcTime(hhmm) { const t = String(hhmm).padStart(4, "0"); return new Date(Date.UTC(2026, 0, 5, +t.slice(0, 2), +t.slice(2))); }
+function recTime(rec) {   // Logic App recurrence -> "daily 04:00 IST"
+  const sc = rec.schedule || {}, h = +((sc.hours || [0])[0]), m = +((sc.minutes || [0])[0]), tz = rec.timeZone || "UTC";
+  let t = String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+  if (/india/i.test(tz)) t += " IST"; else if (/^(UTC|Coordinated)/i.test(tz)) t = IST(new Date(Date.UTC(2026, 0, 5, h, m))) + " IST"; else t += " " + tz;
+  const days = sc.weekDays ? sc.weekDays.map(d => d.slice(0, 3)).join(", ") : (rec.frequency === "Day" ? "daily" : rec.frequency);
+  return days + " " + t;
+}
+function vmView(data, s, v) {
+  const id = v.id, note = (data.notes || {})[v.name.toLowerCase()] || {};
+  const st = ((s.power || []).find(p => p.id === id) || {}).statuses || [];
+  const power = ((st.find(x => /^PowerState\//.test(x.code)) || {}).code || "PowerState/unknown").split("/")[1];
+  const hrs = {}; let cost = 0, qty = 0;                 // compute hours and cost per day this cycle (billing data)
+  for (const [c, q, d, rid] of (s.vmHours || [])) if (rid === id) { hrs[d] = (hrs[d] || 0) + q; cost += c; qty += q; }
+  const rate = qty > 0.5 ? cost / qty : null;
+  const now = new Date(), days = [];
+  for (let t = s.start.getTime(); t < Math.min(now.getTime(), s.end.getTime()); t += 864e5) days.push(dayN(new Date(t)));
+  const yest = dayN(new Date(now.getTime() - 864e5));
+  const full = days.filter(d => d < yest);              // billing lags: today's and yesterday's figures are incomplete
+  const avg = list => list.length ? list.reduce((a, d) => a + (hrs[d] || 0), 0) / list.length : null;
+  const avgH = avg(full), avg7 = avg(full.slice(-7));
+  const stops = (s.schedules || []).filter(x => x.target === id)
+    .map(x => "Azure auto-shutdown daily at " + IST(utcTime(x.time)) + " IST" + (x.status === "Enabled" ? "" : " (switched off)"));
+  const starts = (s.workflows || []).filter(w => w.state === "Enabled" && w.acts.includes(id + "/start") &&
+      Object.values(w.triggers || {}).some(t => t.type === "Recurrence"))
+    .map(w => "Scheduled start " + recTime(Object.values(w.triggers).find(t => t.type === "Recurrence").recurrence) + " (" + w.name + ")");
+  const m = (data.cpu || []).find(x => x.id === id);
+  // A metric can come back with NO series at all (30 Nov 2026: ibkr-vm's memory, after its resize) -- an empty chart,
+  // never a crash: one throw here stopped the whole page after two machines and showed it as "Couldn't reach Azure".
+  const met = n => ((((((m && m.metrics) || []).find(x => x.name && x.name.value === n) || {}).timeseries || [])[0] || {}).data || []).filter(p => p.average != null);
+  const cpu = met("Percentage CPU"), mem = met("Available Memory Bytes");
+  // Hourly points over 7 days (an older snapshot may still hold daily ones). Each window: average CPU and lowest free memory.
+  const dshort = t => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
+  const win = h => { const from = Date.now() - h * 36e5, c = cpu.filter(p => Date.parse(p.timeStamp) >= from), mm = mem.filter(p => Date.parse(p.timeStamp) >= from);
+    return { cpu: c.length ? c.reduce((a, p) => a + p.average, 0) / c.length : null, mem: mm.length ? Math.min(...mm.map(p => p.average)) / 2 ** 30 : null }; };
+  const lastC = cpu[cpu.length - 1], lastM = mem[mem.length - 1], d7 = win(24 * 7.5);
+  const load = { h1: { cpu: lastC ? lastC.average : null, mem: lastM ? lastM.average / 2 ** 30 : null, at: lastC && lastC.timeStamp }, h24: win(24), d7,
+    span: cpu.length ? dshort(cpu[0].timeStamp) + " – " + dshort(cpu[cpu.length - 1].timeStamp) : "" };
+  const cpuAvg = d7.cpu, memFreeMin = d7.mem;   // the sizing suggestion keeps using the 7-day figures
+  const disks = (s.disks || []).filter(d => d.vm === id);
+  return { v, note, power, hrs, days, rate, avgH, avg7, stops, starts, cpuAvg, memFreeMin, load, size: SIZES[(v.size || "").toLowerCase()],
+    spec: m && m.spec, guest: m && m.guest, disks, plog: m && m.powerLog };
+}
+function suggest(sa, x, nVms) {
+  const out = [], target = sa.credit * 0.95;            // aim 5% under the credit
+  let lvl = "ok";
+  if (sa.credit && x.rate) {
+    if (sa.projected > sa.credit) lvl = "bad"; else if (sa.projected > target) lvl = "warn";
+    const daysLeft = Math.max(0.5, sa.daysLeft);
+    const vmDaily = (x.avg7 != null ? x.avg7 : 0) * x.rate;
+    const otherDaily = Math.max(0, sa.rate - vmDaily * nVms);     // disks, IP, storage, bandwidth, other services
+    const hPerDay = (target - sa.billed - otherDaily * daysLeft) / (x.rate * daysLeft);
+    if (hPerDay <= 0) out.push("Even switched off, the rest of this subscription is forecast to use up the credit. Check \"By service\" below.");
+    else if (hPerDay >= 24) out.push("Within budget: it can run <b>24 h/day</b> for the rest of the cycle (forecast " + money0(sa.projected) + " of " + money0(sa.credit) + ").");
+    else {
+      out.push("To stay under budget: run it at most <b>" + hPerDay.toFixed(1) + " h/day</b> for the next " + Math.ceil(daysLeft) + " days" +
+        (x.avg7 != null ? " (last 7 days: " + x.avg7.toFixed(1) + " h/day)." : "."));
+      if (x.note.mustRun && x.avg7 != null && x.avg7 > hPerDay) {
+        const more = x.avg7 - hPerDay;
+        out.push("It has to keep its jobs running, so find about <b>" + more.toFixed(1) + " more hours off per day</b> (about " + (more * 7).toFixed(0) + " h a week)." +
+          (x.note.quiet ? " " + esc(x.note.quiet) + "." : ""));
+      }
+    }
+  } else if (!sa.credit) out.push("No credit on this subscription.");
+  if (x.size && x.size[2] && x.cpuAvg != null && x.cpuAvg < 25 && x.memFreeMin != null && (x.size[1] - x.memFreeMin) < x.size[4] * 0.8 && x.rate) {
+    const save = x.rate * (1 - x.size[5]) * (x.avg7 != null ? x.avg7 : 24) * 30.4;
+    if (save >= 3) out.push("Mostly idle (CPU " + x.cpuAvg.toFixed(0) + "% on average, at most ~" + (x.size[1] - x.memFreeMin).toFixed(1) + " of " + x.size[1] +
+      " GB memory used): <b>" + x.size[2] + "</b> (" + x.size[3] + " CPUs, " + x.size[4] + " GB) would save about <b>" + money0(save) + "/month</b>.");
+  }
+  if (!x.note.mustRun && !x.note.stop && !x.stops.some(t => !/switched off/.test(t))) out.push("No automatic shutdown: add one so it can't run all night by accident.");
+  return { lvl, out };
+}
+// Configuration: CPU/RAM from Azure's size catalogue, managed disks from Azure, drive free space as reported by the VM itself
+// (a 15-minute job on each VM uploads it; when the VM is off, the last report is shown with its time).
+const GB = n => n == null ? "?" : (n >= 1024 ? (n / 1024).toFixed(n >= 10240 ? 0 : 1) + " TB" : (n >= 100 ? Math.round(n) : n.toFixed(1)) + " GB");
+const DISK_KIND = { Premium_LRS: "Premium SSD", PremiumV2_LRS: "Premium SSD v2", StandardSSD_LRS: "Standard SSD", Standard_LRS: "Standard HDD", UltraSSD_LRS: "Ultra disk" };
+function ago(t) { const m = Math.round((Date.now() - new Date(t)) / 6e4);
+  return m < 2 ? "just now" : m < 90 ? m + " min ago" : m < 2880 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; }
+function loadRow(label, w, note) {
+  return '<span class="k">' + label + "</span><span>" + (w && w.cpu != null ? "CPU <b>" + w.cpu.toFixed(0) + "%</b> average" : "CPU not available") +
+    (w && w.mem != null ? " · at least <b>" + w.mem.toFixed(1) + " GB</b> memory free" : "") + (note ? ' <span class="meta">(' + esc(note) + ")</span>" : "") + "</span>";
+}
+function configRows(x) {
+  const sp = x.spec, g = x.guest;
+  const cpu = sp ? sp.numberOfCores : g && g.cpus, ram = sp ? sp.memoryInMB / 1024 : g && g.memGB;
+  const disks = x.disks.map(d => esc(d.name.replace(/_[0-9a-f]{32}$/i, "")) + ": " + (d.tier ? d.tier + " · " : "") + GB(d.gb) + " " +
+    esc(DISK_KIND[d.sku] || d.sku || "") + (d.iops ? " · " + d.iops.toLocaleString() + " IOPS, " + d.mbps + " MB/s" : "")).join("<br>");
+  const drives = g && g.drives && g.drives.length ? g.drives.map(d => {
+      const used = d.sizeGB ? 1 - d.freeGB / d.sizeGB : 0, cls = used > 0.9 ? "bad" : used > 0.8 ? "warn" : "";
+      return '<span class="t">' + esc(d.name) + "</span>" + '<span class="b"><i class="' + cls + '" style="width:' + Math.round(used * 100) + '%"></i></span>' +
+        '<span class="t">' + GB(d.freeGB) + " free of " + GB(d.sizeGB) + "</span>"; }).join("") : "";
+  return '<span class="k">Configuration</span><span>' + (cpu ? "<b>" + cpu + " vCPU</b> · <b>" + (ram >= 10 ? Math.round(ram) : ram.toFixed(1)) + " GB RAM</b>" : "size details not available") +
+      (g && g.os ? " · " + esc(g.os) : "") + "</span>" +
+    (disks ? '<span class="k">Azure disks</span><span>' + disks + "</span>" : "") +
+    '<span class="k">Drives</span><span>' + (drives ? '<div class="drv">' + drives + '</div><span class="meta">reported by the VM ' + esc(ago(g.at)) + "</span>"
+      : "no report from the VM yet") + "</span>" + hostedRows(g);
+}
+// Websites (from the VM's Caddy config) and apps (services its owner installed), as the VM itself reports them.
+// A host the VM reports as a bare IP address is an internal tailnet endpoint, not a site for people (ibkr-vm's
+// 100.84.186.46:8089 is the backup data feed that only JTools and jigardev may read; the page is backup.jigar.one,
+// served by JTools): left off the list.
+const isInternal = h => /^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(h);
+const siteName = h => h.replace(/\.jigar\.one$/, "");
+function hostedRows(g) {
+  if (!g) return "";
+  const sites = (g.sites || []).filter(h => !isInternal(h)).sort((a, b) => siteName(a).localeCompare(siteName(b))), apps = g.apps || [], off = apps.filter(a => !a.on).length;
+  return (sites.length ? '<span class="k">Websites</span><span>' + sites.map(h => /\*/.test(h) ? esc(h) :
+        '<a href="https://' + esc(h) + '" target="_blank" rel="noopener">' + esc(siteName(h)) + "</a>").join(" · ") + "</span>" : "") +
+    (apps.length ? '<span class="k">Apps</span><span><details class="apps"><summary>' + apps.length + " installed" + (off ? ", " + off + " stopped" : "") +
+        "</summary><ul>" + apps.map(a => "<li" + (a.on ? "" : ' class="off"') + ">" + esc(a.name) + (a.on ? "" : " <em>(stopped)</em>") + "</li>").join("") +
+        "</ul></details></span>" : "");
+}
+
+/* ---------------- on/off schedule clock ----------------
+   When each VM is meant to be on, as a 24-hour clock in IST (00:00 at the top). ibkr-vm's off periods are the planned
+   stop -> start times of ibkr-vm-ops (ops/windows.py and its cron-job.org jobs, README there): keep the two in step.
+   Rules in New York time follow US daylight saving, so they are evaluated on the real date. Weekdays: Monday = 0. */
+const SCHED = {
+  "ibkr-vm": { off: [
+    { tz: "America/New_York", days: [0, 1, 2, 3], from: "17:02", to: "17:50", why: "futures daily break" },
+    { tz: "America/New_York", days: [4], from: "17:02", to: "21:15", why: "after the Friday futures close" },
+    { tz: "Asia/Kolkata", days: [5], from: "06:00", to: "09:00", why: "after the Friday futures close" },
+    { tz: "Asia/Kolkata", days: [5, 6], from: "13:02", to: "16:00", why: "weekend afternoon" },
+    { tz: "Asia/Kolkata", days: [6], from: "00:02", to: "09:00", why: "Sunday night" },
+    { tz: "Asia/Kolkata", days: [6], from: "23:02", to: "24:00", why: "Sunday night" },
+    { tz: "Asia/Kolkata", days: [0], from: "00:00", to: "03:00", why: "Sunday night" } ] },
+  "jtools": "always", "pratikvm": "always", "jeeper-vm": "always", "jigardev": "demand", "plexa": "demand" };
+const TZF = {};
+function localParts(t, tz) {
+  const f = TZF[tz] || (TZF[tz] = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }));
+  const p = Object.fromEntries(f.formatToParts(t).map(x => [x.type, x.value]));
+  return { wd: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(p.weekday), min: (+p.hour % 24) * 60 + +p.minute };
+}
+const hm = s => { const [h, m] = s.split(":").map(Number); return h * 60 + m; };
+const ISTms = 5.5 * 36e5;
+function istMidnight(t) { const d = new Date(t + ISTms); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - ISTms; }
+function offWhy(sc, t) {   // the off rule covering instant t, or null
+  for (const r of sc.off) { const p = localParts(new Date(t), r.tz); if (r.days.includes(p.wd) && p.min >= hm(r.from) && p.min < hm(r.to)) return r; }
+  return null;
+}
+function dayPlan(sc, day0) {   // [{from, to (minutes of the IST day), on, why}]
+  const segs = [];
+  for (let m = 0; m < 1440; m++) {
+    const r = offWhy(sc, day0 + m * 6e4), on = !r, last = segs[segs.length - 1];
+    if (last && last.on === on && (on || last.why === r.why)) last.to = m + 1; else segs.push({ from: m, to: m + 1, on, why: r && r.why });
+  }
+  return segs;
+}
+const hhmm = m => String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+function arc(a0, a1, r) {   // minutes -> SVG arc path on a 24 h dial, 00:00 at the top
+  const pt = m => { const a = m / 1440 * 2 * Math.PI - Math.PI / 2; return (92 + r * Math.cos(a)).toFixed(2) + " " + (92 + r * Math.sin(a)).toFixed(2); };
+  if (a1 - a0 >= 1440) return "M " + pt(0) + " A " + r + " " + r + " 0 1 1 " + pt(719.99) + " A " + r + " " + r + " 0 1 1 " + pt(0);
+  return "M " + pt(a0) + " A " + r + " " + r + " 0 " + (a1 - a0 > 720 ? 1 : 0) + " 1 " + pt(a1);
+}
+function dial(segs, kind, nowMin, c1, c2) {
+  let g = "";
+  for (const s of segs) g += '<path d="' + arc(s.from, s.to, 62) + '" class="' + (s.fut ? "arc-fut" : kind === "demand" ? "arc-dem" : s.on ? (kind === "past" ? "arc-past" : "arc-on") : "arc-off") + '" stroke-width="18" fill="none"/>';
+  for (let h = 0; h < 24; h++) {
+    const a = h / 24 * 2 * Math.PI - Math.PI / 2, r1 = h % 6 ? 49 : 45;
+    g += '<line class="tick" x1="' + (92 + r1 * Math.cos(a)).toFixed(1) + '" y1="' + (92 + r1 * Math.sin(a)).toFixed(1) + '" x2="' + (92 + 51 * Math.cos(a)).toFixed(1) + '" y2="' + (92 + 51 * Math.sin(a)).toFixed(1) + '"/>';
+    if (h % 3 === 0) g += '<text class="hl" text-anchor="middle" dominant-baseline="central" x="' + (92 + 83 * Math.cos(a)).toFixed(1) + '" y="' + (92 + 83 * Math.sin(a)).toFixed(1) + '">' + String(h).padStart(2, "0") + "</text>";
+  }
+  if (nowMin != null) {
+    const a = nowMin / 1440 * 2 * Math.PI - Math.PI / 2;
+    g += '<line class="hand" x1="' + (92 + 53 * Math.cos(a)).toFixed(1) + '" y1="' + (92 + 53 * Math.sin(a)).toFixed(1) + '" x2="' + (92 + 76 * Math.cos(a)).toFixed(1) + '" y2="' + (92 + 76 * Math.sin(a)).toFixed(1) + '"/>' +
+      '<circle class="dot" r="3" cx="' + (92 + 53 * Math.cos(a)).toFixed(1) + '" cy="' + (92 + 53 * Math.sin(a)).toFixed(1) + '"/>';
+  }
+  return '<svg viewBox="0 0 184 184" role="img" aria-label="' + esc(c1 + ", " + c2) + '">' + g +
+    '<text class="c1" text-anchor="middle" x="92" y="90">' + esc(c1) + "</text>" +
+    '<text class="c2" text-anchor="middle" x="92" y="106">' + esc(c2) + "</text></svg>";
+}
+/* What actually happened: on/off from each VM's Azure activity log (start / deallocate / power-off, last 8 days; the
+   Logic App's powerLog). Drawn in blue, not green, so the past never reads as the plan. */
+function pastIntervals(x) {
+  const now = Date.now(), from = now - 8 * 864e5, ev = (x.plog || []).map(e => ({ t: Date.parse(e.t), on: /^start/.test(e.op) })).sort((a, b) => a.t - b.t);
+  const iv = []; let onAt = null, seen = false;
+  for (const e of ev) {
+    if (e.on) { if (onAt == null) onAt = e.t; seen = true; }
+    else { if (onAt != null || !seen) iv.push([onAt == null ? from : onAt, e.t]); onAt = null; seen = true; }
+  }
+  if (x.power === "running" && (onAt != null || !seen)) iv.push([onAt == null ? from : onAt, now]);
+  return iv;
+}
+function pastDay(iv, day0) {   // [{from, to, on, fut}] minutes of the IST day
+  const now = Date.now(), segs = [];
+  for (let m = 0; m < 1440; m++) {
+    const t = day0 + m * 6e4, fut = t > now, on = !fut && iv.some(([a, b]) => t >= a && t < b), last = segs[segs.length - 1];
+    if (last && last.on === on && last.fut === fut) last.to = m + 1; else segs.push({ from: m, to: m + 1, on, fut });
+  }
+  return segs;
+}
+function scheduleBlock(x) {
+  const sc = SCHED[(x.v.name || "").toLowerCase()];
+  if (!sc && !x.plog) return null;
+  const el = document.createElement("div"); el.className = "sched";
+  const lgPlan = '<div class="lg"><span><em style="background:var(--ok)"></em>planned on</span><span><em style="background:var(--track)"></em>off</span><span>times in IST</span></div>';
+  const lgPast = '<div class="lg"><span><em style="background:var(--past)"></em>was on</span><span><em style="background:var(--track)"></em>off</span><span><em class="fut"></em>not yet</span><span>Azure activity log · IST</span></div>';
+  const today = istMidnight(Date.now()), lbl = d => new Date(d + ISTms).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" });
+  const planned = sc && typeof sc === "object", hasPast = !!x.plog;
+  const tabs = mode => (planned && hasPast ? '<div class="tabs"><button type="button" data-m="past"' + (mode === "past" ? ' class="sel"' : "") + '>Last 7 days</button><button type="button" data-m="next"' + (mode === "next" ? ' class="sel"' : "") + ">Next 7 days</button></div>" : "");
+  // the past: today and the 6 days before it
+  const pdays = [...Array(7)].map((_, i) => today - i * 864e5), iv = hasPast ? pastIntervals(x) : [];
+  const pplans = pdays.map(d => pastDay(iv, d)), onH = pplans.map(p => p.filter(s => s.on).reduce((a, s) => a + s.to - s.from, 0) / 60);
+  const past = i => {
+    const segs = pplans[i], nowMin = i === 0 ? Math.floor((Date.now() - today) / 6e4) : null, ons = segs.filter(s => s.on);
+    const c1 = i === 0 ? (x.power === "running" ? "On now" : "Off now") : lbl(pdays[i]);
+    el.innerHTML = dial(segs, "past", nowMin, c1, onH[i].toFixed(1) + " h on" + (i === 0 ? " today" : "")) +
+      '<div class="side">' + tabs("past") + '<div class="days">' + pdays.map((d, j) => '<button type="button" data-p="' + j + '"' + (j === i ? ' class="sel past"' : "") + ">" +
+        (j ? lbl(d) : "Today") + "<small>" + onH[j].toFixed(1) + " h on</small></button>").join("") + "</div>" +
+      (ons.length ? "<b>On " + (i ? lbl(pdays[i]) : "today") + ":</b><ul>" + ons.map(s => "<li>" + hhmm(s.from) + " – " + (s.to >= 1440 ? "24:00" : hhmm(s.to)) +
+        ' <span class="vmn">(' + ((s.to - s.from) / 60).toFixed(1) + " h)</span></li>").join("") + "</ul>" : "Off all " + (i ? "day" : "day so far") + ".") +
+      '<div style="margin-top:6px">On <b>' + onH.reduce((a, b) => a + b, 0).toFixed(1) + " h</b> in these 7 days (today so far).</div>" + lgPast + "</div>";
+  };
+  if (!planned && !hasPast) {   // no history yet (older snapshot): the rule in words
+    el.innerHTML = dial([{ from: 0, to: 1440, on: sc === "always" }], sc, null, sc === "always" ? "Always on" : "On demand", sc === "always" ? "24 h every day" : "off unless started") +
+      '<div class="side">' + (sc === "always" ? "Planned to run around the clock." : "Off until someone starts it; it shuts itself down when idle.") + lgPlan + "</div>";
+    return el;
+  }
+  if (!planned) {
+    el.addEventListener("click", e => { const b = e.target.closest("button[data-p]"); if (b) past(+b.dataset.p); });
+    past(0);
+    return el;
+  }
+  const days = [...Array(7)].map((_, i) => today + i * 864e5);
+  const plans = days.map(d => dayPlan(sc, d)), offH = plans.map(p => p.filter(s => !s.on).reduce((a, s) => a + s.to - s.from, 0) / 60);
+  const wk = offH.reduce((a, b) => a + b, 0);
+  const show = i => {
+    const segs = plans[i], nowMin = i === 0 ? Math.floor((Date.now() - today) / 6e4) : null;
+    const cur = nowMin != null && segs.find(s => nowMin >= s.from && nowMin < s.to);
+    let next = null;   // the next planned stop or start, possibly on a later day
+    if (cur) for (let j = 0; j < 7 && !next; j++) { const n = plans[j].find(s => (j || s.from > nowMin) && s.on !== cur.on); if (n) next = { on: n.on, at: (j ? lbl(days[j]) + " " : "") + hhmm(n.from) }; }
+    const off = segs.filter(s => !s.on);
+    el.innerHTML = dial(segs, "plan", nowMin, nowMin != null ? (cur.on ? "Planned on" : "Planned off") : lbl(days[i]),
+        nowMin != null ? (next ? (next.on ? "starts " : "stops ") + next.at : "all week") : offH[i] ? offH[i].toFixed(1) + " h off" : "on all day") +
+      '<div class="side">' + tabs("next") + '<div class="days">' + days.map((d, j) => '<button type="button" data-i="' + j + '"' + (j === i ? ' class="sel"' : "") + ">" +
+        (j ? lbl(d) : "Today") + "<small>" + (offH[j] ? offH[j].toFixed(1) + " h off" : "on all day") + "</small></button>").join("") + "</div>" +
+      (off.length ? "<b>Off on " + (i ? lbl(days[i]) : "today") + ":</b><ul>" + off.map(s => "<li>" + hhmm(s.from) + " – " + (s.to >= 1440 ? "24:00" : hhmm(s.to)) +
+        ' <span class="vmn">(' + esc(s.why) + ")</span></li>").join("") + "</ul>" : "On all day.") +
+      '<div style="margin-top:6px">Planned: off <b>' + wk.toFixed(1) + " h</b> in these 7 days, on <b>" + (24 - wk / 7).toFixed(1) + " h/day</b> on average.</div>" + lgPlan + "</div>";
+  };
+  el.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.m) (b.dataset.m === "past" ? past(0) : show(0)); else if (b.dataset.i != null) show(+b.dataset.i); else if (b.dataset.p != null) past(+b.dataset.p);
+  });
+  show(0);
+  return el;
+}
+function vmCard(sa, x, nVms) {
+  const el = document.createElement("section"); el.className = "vm";
+  const on = x.power === "running", sg = suggest(sa, x, nVms);
+  const bars = x.days.slice(-14).map(d => { const h = x.hrs[d] || 0;
+    return '<i class="' + (h ? "" : "z") + '" style="height:' + Math.max(3, h / 24 * 100) + '%" title="' + fmt(ymd(d)) + ": " + h.toFixed(1) + ' h"></i>'; }).join("");
+  el.innerHTML =
+    '<div class="top"><span class="nm">' + esc(x.v.name) + '</span><span class="pill ' + (on ? "on" : "off") + '">' + (on ? "running" : esc(x.power)) + "</span>" +
+    '<span class="meta"><a href="#' + subAnchor(sa) + '" title="Go to this subscription">' + esc(sa.name) + "</a> · " + esc(x.v.size) + " · " + esc(x.v.os) + " · " + esc(x.v.location) + (x.rate ? " · " + money(x.rate) + "/h" : "") + "</span></div>" +
+    (x.note.role ? '<div class="meta" style="margin-top:4px">' + esc(x.note.role) + "</div>" : "") +
+    '<div class="kv">' +
+      '<span class="k">Auto-stop</span><span>' + ([...x.stops, x.note.stop].filter(Boolean).map(esc).join("<br>") || "<b>none</b>") + "</span>" +
+      '<span class="k">Auto-start</span><span>' + ([...x.starts, x.note.start].filter(Boolean).map(esc).join("<br>") || "none (only by hand)") + "</span>" +
+      '<span class="k">Running</span><span>' + (x.avg7 != null ? "<b>" + x.avg7.toFixed(1) + " h/day</b> last 7 days, off " + (24 - x.avg7).toFixed(1) + " h/day" +
+        (x.avgH != null ? " · cycle average " + x.avgH.toFixed(1) + " h/day" : "") : "no billing data yet this cycle") +
+        '<div class="hours" aria-hidden="true">' + bars + "</div></span>" +
+      configRows(x) +
+      loadRow("Load, 1 hour", x.load.h1, x.load.h1.at ? "hour from " + new Date(x.load.h1.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "") +
+      loadRow("Load, 24 hours", x.load.h24, "") +
+      loadRow("Load, 7 days", x.load.d7, x.load.span) +
+    "</div>" +
+    '<div class="sugg ' + sg.lvl + '">' + (sg.out.length > 1 ? "<ul>" + sg.out.map(t => "<li>" + t + "</li>").join("") + "</ul>" : (sg.out[0] || "")) + "</div>";
+  const sb = scheduleBlock(x);   // the on/off clock, just above the details
+  if (sb) el.insertBefore(sb, el.querySelector(".kv"));
+  return el;
+}
+
+// Subscription links in the VM cards: scroll to the card and flash it briefly.
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest('a[href^="#sub-"]'); if (!a) return;
+  const t = document.getElementById(a.getAttribute("href").slice(1)); if (!t) return;
+  e.preventDefault(); t.scrollIntoView({ behavior: "smooth", block: "start" });
+  t.classList.add("flash"); setTimeout(() => t.classList.remove("flash"), 1600);
+});
+function render(data) {
+  // Closest billing-cycle end first (ties: higher forecast first); subscriptions with no cycle dates go last.
+  const cycleEnd = s => s.end instanceof Date ? s.end.getTime() : s.end ? Date.parse(s.end + "T00:00:00Z") + 864e5 : Infinity;
+  const subs = data.subs.map(s => s.error && !s.rows ? s : analyse(s))
+    .sort((a, b) => (cycleEnd(a) - cycleEnd(b)) || ((b.projected || 0) - (a.projected || 0)));
+  const ok = subs.filter(s => s.projected != null);
+  const tot = ok.reduce((a, s) => a + s.billed, 0), totP = ok.reduce((a, s) => a + s.projected, 0);
+  const credit = ok.reduce((a, s) => a + (s.credit || 0), 0);
+  const over = ok.filter(s => s.credit && s.projected > s.credit);
+  // Costs come from a server-side cache refreshed in the background once it is over an hour old.
+  const costTimes = data.subs.map(s => s.costAt).filter(Boolean).sort();
+
+  const c = $("content"); c.textContent = "";
+  const totals = document.createElement("div"); totals.className = "totals";
+  totals.innerHTML = `
+    <div class="tile"><div class="k">Spent this cycle</div><div class="v">${money0(tot)}</div><div class="n">all ${subs.length} subscriptions</div></div>
+    <div class="tile"><div class="k">Forecast by cycle end</div><div class="v">${money0(totP)}</div><div class="n">of ${money0(credit)} monthly credit</div></div>
+    <div class="tile"><div class="k">Over their credit</div><div class="v" style="color:${over.length ? "var(--bad)" : "var(--ok)"}">${over.length}</div><div class="n">${over.length ? over.map(s => esc(s.name)).join(", ") : "none forecast"}</div></div>`;
+  c.appendChild(totals);
+  const withVm = subs.filter(s => s.vms && s.vms.length && s.projected != null);
+  if (withVm.length) {
+    const h = document.createElement("h2"); h.textContent = "Virtual machines"; c.appendChild(h);
+    const vg = document.createElement("div"); vg.className = "grid"; c.appendChild(vg);
+    for (const sa of withVm) for (const v of sa.vms) vg.appendChild(vmCard(sa, vmView(data, sa, v), sa.vms.length));
+    const h2 = document.createElement("h2"); h2.textContent = "Subscriptions"; c.appendChild(h2);
+  }
+  const sg = document.createElement("div"); sg.className = "grid"; c.appendChild(sg);
+  for (const s of subs) sg.appendChild(card(s));
+  const n = document.createElement("div"); n.className = "note";
+  n.innerHTML = "Each subscription has its own billing cycle (UTC dates). Billing data runs up to a day behind. " +
+    "The forecast adds the average of the last 3 complete days for every remaining day, so a VM left running or switched off recently shifts it. " +
+    "Credits are shown as $150 for each Visual Studio subscription; with the spending limit on, Azure suspends a subscription's resources when its credit runs out. " +
+    "The run-time advice keeps each subscription within budget: 95% of its credit, a 5% margin. " +
+    "A purple bar on the left marks an empty subscription: no resources in it (Azure's own network watchers aside) and a forecast under 10% of its credit.";
+  c.appendChild(n);
+}
+const subAnchor = s => "sub-" + String(s.id || s.name).replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+function esc(t) { const d = document.createElement("div"); d.textContent = t == null ? "" : String(t); return d.innerHTML; }
+
+function card(s) {
+  const el = document.createElement("section"); el.className = "sub-card"; el.id = subAnchor(s);
+  if (s.projected == null) {
+    el.innerHTML = `<div class="row1"><div class="name">${esc(s.name)}</div></div><div class="sid">${esc(s.id || "")}<button class="cp" data-id="${esc(s.id || "")}" title="Copy subscription ID">copy</button></div><div class="e">Couldn't read billing: ${esc(s.error)}</div>`;
+    return el;
+  }
+  const lv = level(s), cap = s.credit || Math.max(s.projected, 1) * 1.1;
+  // Truly empty: Azure Resource Graph sees no resources in it (network watchers, which Azure adds by itself, not
+  // counted; null = could not be read, never "empty") and the forecast is under 10% of its credit.
+  // Belt and braces: a subscription whose charges in the last 4 days name a resource is not empty, whatever the
+  // count says (the dashboard identity may not see every resource type).
+  const cols = (s.columns || []).map(c => c.name), iR = cols.indexOf("ResourceId"), iD = cols.indexOf("UsageDate"), iC = cols.indexOf("Cost");
+  const since = +new Date(Date.now() - 4 * 864e5).toISOString().slice(0, 10).replace(/-/g, "");
+  const billedLately = iR >= 0 && (s.rows || []).some(r => r[iR] && r[iC] > 0 && r[iD] >= since);
+  const empty = s.resources === 0 && !billedLately && s.credit && s.projected < s.credit * 0.1;
+  if (empty) el.classList.add("empty");
+  const w = v => Math.min(100, (v / Math.max(cap, s.projected)) * 100);
+  el.innerHTML = `
+    <div class="row1"><div class="name">${esc(s.name)}${empty ? '<span class="tag-empty" title="No resources in this subscription and a forecast under 10% of its credit">Empty</span>' : ""}</div>
+      <div class="cyc">${fmt(s.start)} – ${fmt(s.endIncl)} · ${s.daysLeft < 1 ? "ends today" : Math.ceil(s.daysLeft) + " days left"}</div></div>
+    <div class="sid">${esc(s.id || "")}<button class="cp" data-id="${esc(s.id || "")}" title="Copy subscription ID">copy</button></div>
+    <div class="nums">
+      <div>Spent<b>${money(s.billed)}</b></div>
+      <div class="proj">Forecast<b class="${lv}">${money(s.projected)}</b></div>
+      <div>Per day now<b>${money(s.rate)}</b></div>
+      <div>Credit<b>${s.credit ? money0(s.credit) : "none"}</b></div>
+    </div>
+    <div class="bar ${lv}" role="img" aria-label="Spent ${money(s.billed)}, forecast ${money(s.projected)}${s.credit ? ", credit " + money0(s.credit) : ""}">
+      <div class="proj" style="left:0;width:${w(s.projected)}%"></div>
+      <div class="spent" style="width:${w(s.billed)}%"></div>
+      ${s.credit ? `<div class="cap" style="left:calc(${w(s.credit)}% - 1px)"></div>` : ""}
+    </div>
+    <div class="legend">${s.credit ? (s.projected > s.credit ? `Forecast is <b style="color:var(--bad)">${money(s.projected - s.credit)} over</b> the credit.` :
+        `${money(s.credit - s.projected)} of credit to spare at this rate.`) : "Pay-as-you-go: billed to the card, no credit."}</div>
+    ${dailyRow(s)}
+    ${s.staleFrom ? `<div class="e">Azure's cost API didn't answer this time; billing figures are from ${esc(when(s.staleFrom))}.</div>` : ""}
+    ${s.svcs.length ? `<details><summary>By service</summary><table>${s.svcs.map(([n, v]) => `<tr><td>${esc(n)}${n === "Virtual Machines" && s.vms && s.vms.length ? ` <span class="vmn">(${s.vms.map(x => esc(x.name)).join(", ")})</span>` : ""}</td><td>${money(v)}</td></tr>`).join("")}</table></details>` : ""}`;
+  el._x = s;
+  return el;
+}
+
+// The header line always says what is on screen, how old it is and what is happening; nobody should need to reload.
+// The server answers at once from its last snapshot and, when that is over 2 minutes old, gathers fresh data in the
+// background (one gather at a time). The page polls every 2 s until the new snapshot lands, showing a live timer.
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const age = t => { const s = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 1000));
+  return s < 45 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : when(t); };
+function status(main, busy, extra) {
+  $("asof").innerHTML = (busy ? '<span class="spin" aria-hidden="true"></span>' : "") + esc(main) + (extra ? '<br><span class="sx">' + esc(extra) + "</span>" : "");
+}
+function costNote(data) {
+  const t = data.subs.map(s => s.costAt).filter(Boolean).sort()[0];
+  const via = apiUsed && apiUsed !== APIS[0] ? " · via the " + apiUsed.name : "";
+  return t ? "Billing figures as of " + age(t) + (Date.now() - Date.parse(t) > STALE_MS + 5 * 60e3 ? " (refreshing in the background)" : "") + via : via.slice(3);
+}
+async function load(pw, force) {
+  if (load.busy) return; load.busy = true;
+  $("login").hidden = true; $("main").hidden = false;
+  $("refresh").disabled = true; $("refresh").textContent = "Refreshing…";
+  const cached = cacheGet(), t0 = Date.now();
+  let shown = cached && cached.data, tick;
+  const live = what => { clearInterval(tick); const f = () => status(what + " · " + Math.round((Date.now() - t0) / 1000) + " s", true, shown ? "On screen: data from " + age(shown.now) : "");
+    f(); tick = setInterval(f, 1000); };
+  try {
+    if (shown) render(shown); else $("content").innerHTML = '<div class="loading">Loading billing data…</div>';
+    live("Checking Azure");
+    let data;
+    try { data = await fetchData(pw, force); } catch (e) { if (e.auth) throw e; live("Azure didn't answer, trying again"); await sleep(5000); data = await fetchData(pw, force); }
+    data = mergeStale(data, shown); shown = data; cachePut(data); render(data);
+    // Snapshot older than 2 minutes: the server is gathering fresh data now. Poll until it lands (up to ~2 minutes).
+    for (let i = 0; Date.now() - Date.parse(data.now) > 120e3 && i < 60; i++) {
+      live("Gathering fresh data from Azure");
+      await sleep(2000);
+      let next = null; try { next = await fetchData(pw); } catch (e) { if (e.auth) throw e; }
+      if (next && Date.parse(next.now) > Date.parse(data.now)) { data = mergeStale(next, data); shown = data; cachePut(data); render(data); }
+    }
+    // Billing figures over an hour old are refreshed by the server in the background AFTER it answers, and only a
+    // later rebuild shows them (2 Nov 2026: the page kept a day-old $154 forecast until the next visit). So wait for a
+    // snapshot built after that refresh: check every 15 s for up to 8 minutes, showing each newer one as it lands.
+    const costsOld = d => d.subs.some(s => s.costAt && Date.now() - Date.parse(s.costAt) > (force ? FORCE_MS : STALE_MS) + 5 * 60e3);
+    if (costsOld(data)) {
+      const from = Date.parse(data.now), t1 = Date.now();
+      while (Date.now() - t1 < 8 * 60e3) {
+        live("Refreshing the billing figures from Azure");
+        await sleep(15000);
+        let next = null; try { next = await fetchData(pw); } catch (e) { if (e.auth) throw e; }
+        if (next && Date.parse(next.now) > Date.parse(data.now)) { data = mergeStale(next, data); shown = data; cachePut(data); render(data); }
+        if (!costsOld(data) || Date.parse(data.now) - from > 5 * 60e3) break;   // fresh, or a rebuild well after the refresh
+      }
+    }
+    clearInterval(tick);
+    const took = Math.round((Date.now() - t0) / 1000);
+    if (Date.now() - Date.parse(data.now) > 120e3)
+      status("Showing data from " + age(data.now) + " · Azure is slow to answer, press Refresh to try again", false, costNote(data));
+    else status("Up to date · updated " + age(data.now) + (took > 2 ? " (took " + took + " s)" : ""), false, costNote(data));
+  } catch (e) {
+    clearInterval(tick);
+    if (e.auth) { store.del(KEY); showLogin(e.message); return; }
+    if (shown) status("Couldn't reach Azure · showing data from " + age(shown.now), false, "Press Refresh to try again");
+    else $("content").innerHTML = `<div class="loading">${esc(e.message || "Couldn't reach Azure.")} Press Refresh to try again.</div>`;
+  } finally { load.busy = false; $("refresh").disabled = false; $("refresh").textContent = "Refresh"; }
+}
+function showLogin(msg) { $("main").hidden = true; $("login").hidden = false; $("loginErr").textContent = msg || ""; $("pw").value = ""; $("pw").focus(); }
+
+$("login").onsubmit = async ev => {
+  ev.preventDefault();
+  const pw = $("pw").value; if (!pw) return;
+  $("go").disabled = true; $("loginErr").textContent = "Checking…";
+  try {
+    const data = mergeStale(await fetchRetry(pw), (cacheGet() || {}).data);
+    store.del(KEY); store.set(KEY, pw, $("remember").checked);
+    cachePut(data);
+    $("loginErr").textContent = ""; $("login").hidden = true; $("main").hidden = false; render(data);
+  } catch (e) { $("loginErr").textContent = e.message || "Couldn't reach Azure."; }
+  finally { $("go").disabled = false; }
+};
+$("refresh").onclick = () => { const pw = store.get(KEY); if (pw) load(pw, true); else showLogin(); };
+function themeLabel() { $("theme").textContent = document.documentElement.dataset.theme === "dark" ? "Light mode" : "Dark mode"; }
+$("theme").onclick = () => { const dark = document.documentElement.dataset.theme !== "dark";
+  if (dark) document.documentElement.dataset.theme = "dark"; else delete document.documentElement.dataset.theme;
+  document.querySelector("meta[name=theme-color]").content = dark ? "#1f1f1f" : "#f6f7f9";
+  try { localStorage.setItem("azspend-theme", dark ? "dark" : "light"); } catch {} themeLabel(); };
+themeLabel();
+$("logout").onclick = () => { store.del(KEY); try { localStorage.removeItem(CACHE); sessionStorage.removeItem("azspend-cache2"); } catch {} showLogin(); };
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+const saved = store.get(KEY);
+if (saved) load(saved); else showLogin();
+</script>
+</body>
+</html>

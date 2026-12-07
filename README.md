@@ -1,2 +1,3 @@
 # spend-site
-Published copy of the Azure spend page (spend.jigar.one)
+
+Published copy of jigar822/azspend site/ (do not edit here; run tools/publish-pages.sh there).
